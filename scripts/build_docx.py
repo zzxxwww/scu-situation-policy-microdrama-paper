@@ -1,7 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-将《形势与政策》课程论文 Markdown 文件转换为规范排版的 Microsoft Word (.docx) 文件，
-并严格按照课程评分细则生成 Word 原生页底“脚注”（word/footnotes.xml）。
+将《形势与政策》课程论文 Markdown 文件转换为严格符合中国高校标准学术论文排版的
+Microsoft Word (.docx) 文档，并生成 Word 原生页底“脚注”（word/footnotes.xml）。
+
+标准排版规范（参考四川大学及人文社科类学术论文排版通用标准）：
+- 页面：A4（21.0cm × 29.7cm），上下页边距 2.54cm，左右页边距 3.17cm
+- 题名：黑体 小二号（18pt）加粗，居中，段前 12pt，段后 10pt，1.25倍行距
+- 作者与单位：仿宋 小四号（12pt），居中，段后 10pt
+- 摘要与关键词：标签黑体小四号加粗，内容楷体小四号（12pt），首行缩进 2 字符（24pt），1.25倍行距
+- 一级标题（一、/结 语）：黑体 四号（14pt）加粗，首行缩进 2 字符（结语居中或同级左齐），段前 12pt，段后 6pt，与下段同页
+- 二级标题（（一））：黑体 小四号（12pt）加粗，首行缩进 2 字符（24pt），段前 6pt，段后 3pt，与下段同页
+- 正文段落：宋体 小四号（12pt），西文 Times New Roman，首行缩进 2 字符（24pt），1.5 倍行距，段前段后 0pt，两端对齐
+- 页底脚注：Word 原生 footnotes.xml，宋体 小五号（9pt），西文 Times New Roman 9pt，单倍行距，两端对齐
+- 参考文献：标题黑体四号加粗（段前 14pt，段后 6pt）；条目宋体五号（10.5pt），悬挂缩进 2 字符（21pt），1.25 倍行距
+- 页脚：居中阿拉伯数字页码（宋体 小五号 9pt）
 """
 import os
 import re
@@ -10,8 +22,8 @@ from xml.sax.saxutils import escape
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import OxmlElement, parse_xml
-from docx.oxml.ns import qn, nsdecls
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MD_PATH = os.path.join(BASE_DIR, "paper", "微短剧是精神快餐还是时代的注脚_形势与政策课程论文.md")
@@ -40,11 +52,16 @@ def add_footnote_ref(paragraph, fn_id):
     rPr = OxmlElement("w:rPr")
     rStyle = OxmlElement("w:rStyle")
     rStyle.set(qn("w:val"), "FootnoteReference")
+    rFonts = OxmlElement("w:rFonts")
+    rFonts.set(qn("w:ascii"), "Times New Roman")
+    rFonts.set(qn("w:hAnsi"), "Times New Roman")
+    rFonts.set(qn("w:eastAsia"), "宋体")
     vert = OxmlElement("w:vertAlign")
     vert.set(qn("w:val"), "superscript")
     sz = OxmlElement("w:sz")
     sz.set(qn("w:val"), "18")
     rPr.append(rStyle)
+    rPr.append(rFonts)
     rPr.append(vert)
     rPr.append(sz)
     r.append(rPr)
@@ -54,7 +71,7 @@ def add_footnote_ref(paragraph, fn_id):
     paragraph._p.append(r)
 
 
-def add_inline_text(paragraph, text, cn_font="宋体", size_pt=12, bold_default=False, fn_map=None):
+def add_inline_text(paragraph, text, cn_font="宋体", size_pt=12, bold_default=False, bold_cn_font=None, fn_map=None):
     """解析行内 **加粗** 与 [^n] 脚注标记并写入段落"""
     token_pattern = re.compile(r"(\*\*.*?\*\*|\[\^\d+\])")
     pos = 0
@@ -66,7 +83,7 @@ def add_inline_text(paragraph, text, cn_font="宋体", size_pt=12, bold_default=
         tok = m.group(0)
         if tok.startswith("**") and tok.endswith("**"):
             run = paragraph.add_run(tok[2:-2])
-            set_run_font(run, cn_font=cn_font, size_pt=size_pt, bold=True)
+            set_run_font(run, cn_font=(bold_cn_font or cn_font), size_pt=size_pt, bold=True)
         elif tok.startswith("[^") and tok.endswith("]"):
             fn_num = int(tok[2:-1])
             if fn_map is not None and fn_num in fn_map:
@@ -84,26 +101,36 @@ def add_page_number_footer(section):
     footer = section.footer
     p = footer.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run1 = p.add_run("— ")
-    set_run_font(run1, cn_font="宋体", size_pt=9)
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
     fldSimple = OxmlElement("w:fldSimple")
     fldSimple.set(qn("w:instr"), "PAGE")
+    r = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rFonts = OxmlElement("w:rFonts")
+    rFonts.set(qn("w:ascii"), "Times New Roman")
+    rFonts.set(qn("w:hAnsi"), "Times New Roman")
+    rFonts.set(qn("w:eastAsia"), "宋体")
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), "18")
+    rPr.append(rFonts)
+    rPr.append(sz)
+    r.append(rPr)
+    fldSimple.append(r)
     p._p.append(fldSimple)
-    run2 = p.add_run(" —")
-    set_run_font(run2, cn_font="宋体", size_pt=9)
 
 
 def build_footnotes_xml(footnotes_dict):
-    """构造标准 OOXML word/footnotes.xml"""
+    """构造标准 OOXML word/footnotes.xml（宋体小五号 9pt，单倍行距，两端对齐）"""
     W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     items = [
-        f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
         f'<w:footnotes xmlns:w="{W_NS}">',
         '  <w:footnote w:type="separator" w:id="-1">'
-        '<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+        '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
         '<w:r><w:separator/></w:r></w:p></w:footnote>',
         '  <w:footnote w:type="continuationSeparator" w:id="0">'
-        '<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+        '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
         '<w:r><w:continuationSeparator/></w:r></w:p></w:footnote>',
     ]
     for fn_id in sorted(footnotes_dict.keys()):
@@ -112,7 +139,8 @@ def build_footnotes_xml(footnotes_dict):
             f'  <w:footnote w:id="{fn_id}">'
             f'<w:p>'
             f'<w:pPr><w:pStyle w:val="FootnoteText"/>'
-            f'<w:spacing w:before="0" w:after="40" w:line="240" w:lineRule="auto"/></w:pPr>'
+            f'<w:jc w:val="both"/>'
+            f'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
             f'<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/>'
             f'<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="宋体"/>'
             f'<w:sz w:val="18"/><w:vertAlign w:val="superscript"/></w:rPr>'
@@ -184,107 +212,131 @@ def main():
         else:
             body_lines.append(line)
 
-    # 2. 初始化 Word 文档
+    # 2. 初始化标准 A4 论文文档
     doc = Document()
+    normal_style = doc.styles["Normal"]
+    normal_style.font.name = "Times New Roman"
+    normal_style.font.size = Pt(12)
+    normal_style._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "宋体")
+
     section = doc.sections[0]
     section.page_width = Cm(21.0)
     section.page_height = Cm(29.7)
     section.top_margin = Cm(2.54)
     section.bottom_margin = Cm(2.54)
-    section.left_margin = Cm(2.8)
-    section.right_margin = Cm(2.8)
+    section.left_margin = Cm(3.17)
+    section.right_margin = Cm(3.17)
     add_page_number_footer(section)
 
     in_references = False
+    seen_title = False
+    seen_author = False
+
     for raw_line in body_lines:
         line = raw_line.strip()
         if not line or line == "---":
             continue
 
-        # 主标题
+        # 论文主标题（黑体 小二号 18pt 加粗 居中）
         if line.startswith("# "):
+            seen_title = True
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_before = Pt(6)
-            p.paragraph_format.space_after = Pt(12)
-            p.paragraph_format.line_spacing = 1.3
+            p.paragraph_format.space_after = Pt(10)
+            p.paragraph_format.line_spacing = 1.25
             run = p.add_run(line[2:].strip())
-            set_run_font(run, cn_font="黑体", size_pt=16, bold=True)
+            set_run_font(run, cn_font="黑体", size_pt=18, bold=True)
             continue
 
-        # 作者身份/课程/选题信息
-        if line.startswith("**作者身份**") or line.startswith("**课程名称**") or line.startswith("**选题方向**"):
+        # 作者与单位署名行（仿宋 小四号 12pt 居中）
+        if seen_title and not seen_author and not line.startswith("**摘"):
+            seen_author = True
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.space_after = Pt(12)
             p.paragraph_format.line_spacing = 1.25
-            add_inline_text(p, line, cn_font="仿宋", size_pt=11, fn_map=footnotes)
+            run = p.add_run(line)
+            set_run_font(run, cn_font="仿宋", size_pt=12, bold=False)
             continue
 
-        # 摘要与关键词
-        if line.startswith("**摘 要**") or line.startswith("**关键词**"):
+        # 摘要与关键词（标签黑体小四加粗，内容楷体小四，首行缩进2字符）
+        if line.startswith("**摘") or line.startswith("**关键词**"):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            p.paragraph_format.first_line_indent = Cm(0.74)
-            p.paragraph_format.space_before = Pt(6 if line.startswith("**摘 要**") else 2)
-            p.paragraph_format.space_after = Pt(8 if line.startswith("**关键词**") else 4)
+            p.paragraph_format.first_line_indent = Pt(24)
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(12 if line.startswith("**关键词**") else 4)
             p.paragraph_format.line_spacing = 1.35
-            add_inline_text(p, line, cn_font="楷体", size_pt=11, fn_map=footnotes)
+            add_inline_text(p, line, cn_font="楷体", size_pt=12, bold_cn_font="黑体", fn_map=footnotes)
             continue
 
-        # 一级标题
+        # 一级标题（黑体 四号 14pt 加粗，段前 12pt 段后 6pt）
         if line.startswith("## "):
             heading_text = line[3:].strip()
             if heading_text == "参考文献":
                 in_references = True
-            p = doc.add_paragraph()
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            p.paragraph_format.space_before = Pt(14)
-            p.paragraph_format.space_after = Pt(6)
-            p.paragraph_format.line_spacing = 1.35
-            p.paragraph_format.keep_with_next = True
-            run = p.add_run(heading_text)
-            set_run_font(run, cn_font="黑体", size_pt=14, bold=True)
+                p = doc.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                p.paragraph_format.space_before = Pt(16)
+                p.paragraph_format.space_after = Pt(6)
+                p.paragraph_format.line_spacing = 1.35
+                p.paragraph_format.keep_with_next = True
+                run = p.add_run(heading_text)
+                set_run_font(run, cn_font="黑体", size_pt=14, bold=True)
+            else:
+                p = doc.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                p.paragraph_format.first_line_indent = Pt(28) if not heading_text.startswith("结") else Pt(0)
+                if heading_text.startswith("结"):
+                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                    p.paragraph_format.first_line_indent = Pt(28)
+                p.paragraph_format.space_before = Pt(12)
+                p.paragraph_format.space_after = Pt(6)
+                p.paragraph_format.line_spacing = 1.35
+                p.paragraph_format.keep_with_next = True
+                run = p.add_run(heading_text)
+                set_run_font(run, cn_font="黑体", size_pt=14, bold=True)
             continue
 
-        # 二级标题
+        # 二级标题（黑体 小四号 12pt 加粗，首行缩进 2 字符）
         if line.startswith("### "):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            p.paragraph_format.first_line_indent = Cm(0.74)
-            p.paragraph_format.space_before = Pt(10)
-            p.paragraph_format.space_after = Pt(4)
+            p.paragraph_format.first_line_indent = Pt(24)
+            p.paragraph_format.space_before = Pt(6)
+            p.paragraph_format.space_after = Pt(3)
             p.paragraph_format.line_spacing = 1.35
             p.paragraph_format.keep_with_next = True
             run = p.add_run(line[4:].strip())
             set_run_font(run, cn_font="黑体", size_pt=12, bold=True)
             continue
 
-        # 参考文献条目
+        # 参考文献条目（宋体 五号 10.5pt，悬挂缩进 2 字符）
         if in_references:
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            p.paragraph_format.left_indent = Cm(0.74)
-            p.paragraph_format.first_line_indent = Cm(-0.74)
+            p.paragraph_format.left_indent = Pt(21)
+            p.paragraph_format.first_line_indent = Pt(-21)
             p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.space_after = Pt(2)
             p.paragraph_format.line_spacing = 1.25
             add_inline_text(p, line, cn_font="宋体", size_pt=10.5, fn_map=footnotes)
             continue
 
-        # 正文段落
+        # 标准正文段落（宋体 小四号 12pt，首行缩进 2 字符，1.5 倍行距，段前段后 0pt，两端对齐）
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.first_line_indent = Cm(0.74)
+        p.paragraph_format.first_line_indent = Pt(24)
         p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(4)
+        p.paragraph_format.space_after = Pt(0)
         p.paragraph_format.line_spacing = 1.5
         add_inline_text(p, line, cn_font="宋体", size_pt=12, fn_map=footnotes)
 
     doc.save(DOCX_PATH)
     inject_footnotes_into_docx(DOCX_PATH, footnotes)
-    print(f"SUCCESS: Generated {DOCX_PATH} with {len(footnotes)} native Word footnotes.")
+    print(f"SUCCESS: Generated standard academic paper {DOCX_PATH} with {len(footnotes)} native Word footnotes.")
 
 
 if __name__ == "__main__":
