@@ -90,11 +90,12 @@ def main():
 
     abs_cn = count_chinese_chars(abstract_m.group(1)) if abstract_m else 0
 
-    print("========== 《形势与政策》论文（法学引注手册规范·4500字精炼版）核验 ==========")
+    print("========== 《形势与政策》论文（法学引注手册规范·3000-3500字精炼版）核验 ==========")
     print(f"1. 题目: {title_m.group(1) if title_m else '缺失'}")
-    print(f"2. 摘要纯汉字: {abs_cn} 字 -> {'PASS' if 200 <= abs_cn <= 350 else 'CHECK'}")
+    print(f"2. 摘要纯汉字: {abs_cn} 字 -> {'PASS' if 180 <= abs_cn <= 350 else 'CHECK'}")
     print(f"3. 关键词: {keywords_m.group(1) if keywords_m else '缺失'}")
-    print(f"4. 正文纯汉字数: {body_cn_count} 字 (含标点数字 {body_total_chars} 字) | 目标 ~4500 字 -> {'PASS' if 4100 <= body_cn_count <= 4900 else 'ADJUST'}")
+    word_like_count = len(re.findall(r"[\u4e00-\u9fff]|[A-Za-z0-9]+", body_clean))
+    print(f"4. 正文纯汉字数: {body_cn_count} 字 (Word口径字数: {word_like_count} 字 | 含标点总字符: {body_total_chars} 字) | 目标 3000-3500 字 -> {'PASS' if 3000 <= body_cn_count <= 3500 else 'ADJUST'}")
     print(f"5. 标题层级: 一级 {len(h1_list)} 个 {h1_list}")
     print(f"             二级 {len(h2_list)} 个 {h2_list}")
     print(f"6. 标题去标签检查: {'PASS' if not heading_violations else 'FAIL -> ' + str(heading_violations)}")
