@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-将《形势与政策》课程论文 Markdown 文件转换为严格符合中国高校标准学术论文排版的
-Microsoft Word (.docx) 文档，并生成 Word 原生页底“脚注”（word/footnotes.xml）。
+将《形势与政策》课程论文 Markdown 文件转换为严格符合《法学引注手册》及中国高校法学标准学术论文排版的
+Microsoft Word (.docx) 文档，生成带六角括号〔1〕编号的 Word 原生页底脚注（word/footnotes.xml）。
 
-标准排版规范（参考四川大学及人文社科类学术论文排版通用标准）：
+排版与引注规范：
 - 页面：A4（21.0cm × 29.7cm），上下页边距 2.54cm，左右页边距 3.17cm
-- 题名：黑体 小二号（18pt）加粗，居中，段前 12pt，段后 10pt，1.25倍行距
-- 作者与单位：仿宋 小四号（12pt），居中，段后 10pt
-- 摘要与关键词：标签黑体小四号加粗，内容楷体小四号（12pt），首行缩进 2 字符（24pt），1.25倍行距
-- 一级标题（一、/结 语）：黑体 四号（14pt）加粗，首行缩进 2 字符（结语居中或同级左齐），段前 12pt，段后 6pt，与下段同页
-- 二级标题（（一））：黑体 小四号（12pt）加粗，首行缩进 2 字符（24pt），段前 6pt，段后 3pt，与下段同页
+- 题名：黑体 小二号（18pt）加粗，居中
+- 作者与单位：仿宋 小四号（12pt），居中
+- 摘要与关键词：标签黑体小四号加粗，内容楷体小四号（12pt），首行缩进 2 字符（24pt）
+- 一级标题（一、/结  语）：黑体 四号（14pt）加粗，首行缩进 2 字符，段前 12pt，段后 6pt
+- 二级标题（（一））：黑体 小四号（12pt）加粗，首行缩进 2 字符（24pt），段前 6pt，段后 3pt
 - 正文段落：宋体 小四号（12pt），西文 Times New Roman，首行缩进 2 字符（24pt），1.5 倍行距，段前段后 0pt，两端对齐
-- 页底脚注：Word 原生 footnotes.xml，宋体 小五号（9pt），西文 Times New Roman 9pt，单倍行距，两端对齐
-- 参考文献：标题黑体四号加粗（段前 14pt，段后 6pt）；条目宋体五号（10.5pt），悬挂缩进 2 字符（21pt），1.25 倍行距
-- 页脚：居中阿拉伯数字页码（宋体 小五号 9pt）
+- 页底脚注：严格采用《法学引注手册》六角括号〔1〕样式——正文右上角上标“〔1〕”，页底原生脚注栏齐平小五号“〔1〕”后接注释放文（宋体小五号 9pt，单倍行距，两端对齐）
+- 参考文献：标题黑体四号加粗；条目按《法学引注手册》规范排布并附核验链接，宋体五号（10.5pt），悬挂缩进 2 字符（21pt），1.25 倍行距
+- 页脚：居中阿拉伯数字页码（Times New Roman 9pt）
 """
 import os
 import re
@@ -46,8 +46,32 @@ def set_run_font(run, cn_font="宋体", en_font="Times New Roman", size_pt=12, b
     rFonts.set(qn("w:hAnsi"), en_font)
 
 
+def _make_sup_bracket_run(bracket_char):
+    """构造正文右上角上标六角括号〔或〕"""
+    r = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rFonts = OxmlElement("w:rFonts")
+    rFonts.set(qn("w:ascii"), "Times New Roman")
+    rFonts.set(qn("w:hAnsi"), "Times New Roman")
+    rFonts.set(qn("w:eastAsia"), "宋体")
+    vert = OxmlElement("w:vertAlign")
+    vert.set(qn("w:val"), "superscript")
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), "18")
+    rPr.append(rFonts)
+    rPr.append(vert)
+    rPr.append(sz)
+    r.append(rPr)
+    t = OxmlElement("w:t")
+    t.text = bracket_char
+    r.append(t)
+    return r
+
+
 def add_footnote_ref(paragraph, fn_id):
-    """向段落插入指向原生 Word 脚注的上标引用标记"""
+    """向正文段落插入《法学引注手册》六角括号上标原生 Word 脚注引用：〔1〕"""
+    paragraph._p.append(_make_sup_bracket_run("〔"))
+
     r = OxmlElement("w:r")
     rPr = OxmlElement("w:rPr")
     rStyle = OxmlElement("w:rStyle")
@@ -69,6 +93,8 @@ def add_footnote_ref(paragraph, fn_id):
     fn_ref.set(qn("w:id"), str(fn_id))
     r.append(fn_ref)
     paragraph._p.append(r)
+
+    paragraph._p.append(_make_sup_bracket_run("〕"))
 
 
 def add_inline_text(paragraph, text, cn_font="宋体", size_pt=12, bold_default=False, bold_cn_font=None, fn_map=None):
@@ -121,7 +147,7 @@ def add_page_number_footer(section):
 
 
 def build_footnotes_xml(footnotes_dict):
-    """构造标准 OOXML word/footnotes.xml（宋体小五号 9pt，单倍行距，两端对齐）"""
+    """构造《法学引注手册》标准六角括号〔1〕样式的 OOXML word/footnotes.xml（宋体小五号 9pt）"""
     W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     items = [
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -133,20 +159,24 @@ def build_footnotes_xml(footnotes_dict):
         '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
         '<w:r><w:continuationSeparator/></w:r></w:p></w:footnote>',
     ]
+    fn_rpr = (
+        '<w:rPr>'
+        '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="宋体"/>'
+        '<w:sz w:val="18"/>'
+        '</w:rPr>'
+    )
     for fn_id in sorted(footnotes_dict.keys()):
         fn_text = escape(footnotes_dict[fn_id].strip())
+        # 页底脚注栏按《法学引注手册》排版：齐平小五号〔1〕后接注释放文（不设上标）
         items.append(
             f'  <w:footnote w:id="{fn_id}">'
             f'<w:p>'
             f'<w:pPr><w:pStyle w:val="FootnoteText"/>'
             f'<w:jc w:val="both"/>'
             f'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
-            f'<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/>'
-            f'<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="宋体"/>'
-            f'<w:sz w:val="18"/><w:vertAlign w:val="superscript"/></w:rPr>'
-            f'<w:footnoteRef/></w:r>'
-            f'<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="宋体"/>'
-            f'<w:sz w:val="18"/></w:rPr><w:t xml:space="preserve"> {fn_text}</w:t></w:r>'
+            f'<w:r>{fn_rpr}<w:t>〔</w:t></w:r>'
+            f'<w:r>{fn_rpr}<w:footnoteRef/></w:r>'
+            f'<w:r>{fn_rpr}<w:t xml:space="preserve">〕 {fn_text}</w:t></w:r>'
             f'</w:p></w:footnote>'
         )
     items.append("</w:footnotes>")
@@ -212,7 +242,7 @@ def main():
         else:
             body_lines.append(line)
 
-    # 2. 初始化标准 A4 论文文档
+    # 2. 初始化标准 A4 法学学术论文文档
     doc = Document()
     normal_style = doc.styles["Normal"]
     normal_style.font.name = "Times New Roman"
@@ -261,7 +291,7 @@ def main():
             set_run_font(run, cn_font="仿宋", size_pt=12, bold=False)
             continue
 
-        # 摘要与关键词（标签黑体小四加粗，内容楷体小四，首行缩进2字符）
+        # 摘要与关键词
         if line.startswith("**摘") or line.startswith("**关键词**"):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -272,7 +302,7 @@ def main():
             add_inline_text(p, line, cn_font="楷体", size_pt=12, bold_cn_font="黑体", fn_map=footnotes)
             continue
 
-        # 一级标题（黑体 四号 14pt 加粗，段前 12pt 段后 6pt）
+        # 一级标题
         if line.startswith("## "):
             heading_text = line[3:].strip()
             if heading_text == "参考文献":
@@ -288,10 +318,7 @@ def main():
             else:
                 p = doc.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                p.paragraph_format.first_line_indent = Pt(28) if not heading_text.startswith("结") else Pt(0)
-                if heading_text.startswith("结"):
-                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                    p.paragraph_format.first_line_indent = Pt(28)
+                p.paragraph_format.first_line_indent = Pt(28)
                 p.paragraph_format.space_before = Pt(12)
                 p.paragraph_format.space_after = Pt(6)
                 p.paragraph_format.line_spacing = 1.35
@@ -300,7 +327,7 @@ def main():
                 set_run_font(run, cn_font="黑体", size_pt=14, bold=True)
             continue
 
-        # 二级标题（黑体 小四号 12pt 加粗，首行缩进 2 字符）
+        # 二级标题
         if line.startswith("### "):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -313,19 +340,19 @@ def main():
             set_run_font(run, cn_font="黑体", size_pt=12, bold=True)
             continue
 
-        # 参考文献条目（宋体 五号 10.5pt，悬挂缩进 2 字符）
+        # 参考文献条目（《法学引注手册》六角括号条目＋核验链接，宋体五号 10.5pt，悬挂缩进）
         if in_references:
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            p.paragraph_format.left_indent = Pt(21)
-            p.paragraph_format.first_line_indent = Pt(-21)
+            p.paragraph_format.left_indent = Pt(24)
+            p.paragraph_format.first_line_indent = Pt(-24)
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(2)
             p.paragraph_format.line_spacing = 1.25
             add_inline_text(p, line, cn_font="宋体", size_pt=10.5, fn_map=footnotes)
             continue
 
-        # 标准正文段落（宋体 小四号 12pt，首行缩进 2 字符，1.5 倍行距，段前段后 0pt，两端对齐）
+        # 正文段落
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p.paragraph_format.first_line_indent = Pt(24)
@@ -336,7 +363,7 @@ def main():
 
     doc.save(DOCX_PATH)
     inject_footnotes_into_docx(DOCX_PATH, footnotes)
-    print(f"SUCCESS: Generated standard academic paper {DOCX_PATH} with {len(footnotes)} native Word footnotes.")
+    print(f"SUCCESS: Generated {DOCX_PATH} with {len(footnotes)} hexagonal-bracket 〔n〕 native Word footnotes.")
 
 
 if __name__ == "__main__":
